@@ -5,9 +5,14 @@
 #store: psrc_base_year_JF_2014.h5
 #store: psrc_base_year_2018.h5
 #store: psrc_estimation_2018.h5
+data_dir: C:/Users/JKolberg/PythonProjects/urbansim2/data
+output_dir: C:/Users/JKolberg/PythonProjects/urbansim2/output
+
 store: psrc_base_year_2023_py3.h5
 
 base_year: 2023
+start_year: 2024
+end_year: 2050
 
 households_transition:
   total_column: total_number_of_households
