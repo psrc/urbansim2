@@ -10,11 +10,11 @@
 # uncomment only if you need to run indicators for a specific older run.
 # store: run_alloc_20260330_jk/results_alloc_20260330.h5
 
-# Note: for the dashboard run run_indicators twice, once with "years" commented out and once without. 
-#years_all: [2023, 2050] # for annual indicator [start_year, end_year]
-years: [2023, 2025, 2030, 2035, 2040, 2044, 2050] # if uncommented, this has priority over years_all
+# Note: for the dashboard run run_indicators twice, once with "years" commented out and once without.
+years_all: [2023, 2050] # for annual indicator [start_year, end_year]
+#years: [2023, 2025, 2030, 2035, 2040, 2044, 2050] # if uncommented, this has priority over years_all
 
-compute_dataset_tables: true # annual years 
+compute_dataset_tables: true # annual years
 # compute_dataset_tables: false # non-annual years
 
 #new_datasets:

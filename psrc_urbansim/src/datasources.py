@@ -93,7 +93,7 @@ def employment_controls(store):
     # remove rows that have negative totals
     df = df.loc[df.total_number_of_jobs >= 0,:]
     if not 'subreg_id' in df.columns:
-        df['subreg_id'] = -1 
+        df['subreg_id'] = -1
     df[df < 0] = np.nan
     return df
 

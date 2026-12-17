@@ -81,6 +81,7 @@ def run_model(configs_dir):
      outfile = simfile(config, output_run_dir)
      
      orca.run([
+     "start_year",
      # Misc
      #######
      #"update_misc_building_columns",
@@ -115,7 +116,8 @@ def run_model(configs_dir):
     # Workplace models
     #######    
     "wahcm_simulate",
-    "wplcm_simulate"],
+    "wplcm_simulate",
+    "end_year"],
     iter_vars= range(config['start_year'], config['end_year'] + 1),
     data_out=outfile, 
     out_base_tables=tables_in_base_year(config),
