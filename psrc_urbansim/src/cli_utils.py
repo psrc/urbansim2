@@ -32,6 +32,18 @@ def add_run_args(parser):
     )
 
 
+def resolve_config_paths(config, configs_dir):
+    """Make data_dir and output_dir absolute (modifies and returns config).
+
+    Relative paths are resolved against the parent of configs_dir, regardless
+    of the current working directory. Absolute paths are kept as they are.
+    """
+    project_dir = Path(configs_dir).resolve().parent
+    for key in ("data_dir", "output_dir"):
+        config[key] = str((project_dir / config[key]).resolve())
+    return config
+
+
 def tables_in_base_year(config):
      h5store_path = Path(config['data_dir']) / config['store']
      h5store = pd.HDFStore(h5store_path, mode="r")

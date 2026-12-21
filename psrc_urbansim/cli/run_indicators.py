@@ -8,7 +8,7 @@ from psrc_urbansim.src.utils import deep_merge
 import argparse
 import yaml
 from pathlib import Path
-from psrc_urbansim.src.cli_utils import timestr, add_run_args, find_latest_results
+from psrc_urbansim.src.cli_utils import timestr, add_run_args, resolve_config_paths, find_latest_results
 
 logging.basicConfig(level=logging.INFO)
 
@@ -25,6 +25,7 @@ def run_indicators(configs_dir):
     with open(Path(f"{configs_dir}/settings_indicators.yaml")) as f:
         ind_config = yaml.safe_load(f) or {}
         deep_merge(ind_config, config)
+    resolve_config_paths(config, configs_dir)
 
     # Resolve the results store: use explicit 'store' from settings_indicators.yaml
     # if provided, otherwise auto-detect the most recent results h5.

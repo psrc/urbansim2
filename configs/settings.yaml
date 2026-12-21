@@ -1,12 +1,7 @@
-#store: psrc_base_year_devtest_2014.h5
-#store: psrc_estimation_2014.h5
-#store: psrc_base_year_2014.h5
-#store: psrc_base_year_2014_buildings_prior_2005.h5
-#store: psrc_base_year_JF_2014.h5
-#store: psrc_base_year_2018.h5
-#store: psrc_estimation_2018.h5
-data_dir: C:/Users/JKolberg/PythonProjects/urbansim2/data
-output_dir: C:/Users/JKolberg/PythonProjects/urbansim2/output
+# Relative paths are resolved against the directory that contains the configs directory.
+# Full paths can be used instead.
+data_dir: data
+output_dir: output
 
 store: psrc_base_year_2023_py3.h5
 

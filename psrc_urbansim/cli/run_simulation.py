@@ -18,7 +18,7 @@ import argparse
 import shutil
 import yaml
 from pathlib import Path
-from psrc_urbansim.src.cli_utils import timestr, get_username, unique_output_dir, add_run_args, tables_in_base_year
+from psrc_urbansim.src.cli_utils import timestr, get_username, unique_output_dir, add_run_args, resolve_config_paths, tables_in_base_year
 
 debug = False # switch this to True for detailed debug messages
 log_into_file = True # should log messages go into a file (True) or be printed into the console (False)
@@ -57,6 +57,7 @@ def simfile(config, output_run_dir):
 
 def run_model(configs_dir):
      config = yaml.safe_load(open(Path(f"{configs_dir}/settings.yaml")))
+     resolve_config_paths(config, configs_dir)
      output_run_dir = unique_output_dir(Path(config['output_dir']) / ("run_sim_" + timestr + "_" + get_username()))
 
      # Set up logging into the output directory

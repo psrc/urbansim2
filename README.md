@@ -36,7 +36,7 @@ This is an urbansim-2 implementation of the PSRC land use model. It is a python 
 
 7. Put the name of the data file into `configs/settings.yaml` (simulation, estimation) or `configs/settings_allocation.yaml` (allocation), in node `store`.
 
-8. Update the paths to `data_dir` and `output_dir` in `configs/settings.yaml`
+8. If needed, update `data_dir` and `output_dir` in `configs/settings.yaml`. Relative paths are resolved against the directory that contains the configs directory (the one passed with `-c`), so the defaults `data` and `output` point to folders next to `configs`. Full paths can be used instead.
 
 ### Using UrbanSim2
 
