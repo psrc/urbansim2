@@ -9,17 +9,17 @@ import time
 import urbansim_defaults.utils as utils
 import urbansim.developer as dev
 from urbansim.utils import misc, yamlio
-import psrc_urbansim.utils as psrcutils
-import psrc_urbansim.datasources
+import psrc_urbansim.src.utils as psrcutils
+import psrc_urbansim.src.datasources
 import psrc_urbansim.variables
 import psrc_urbansim.vars.variables_persons as variables_persons
 import psrc_urbansim.vars.variables_households as variables_households
 from psrc_urbansim.vars.variables_interactions import network_distance_from_home_to_work
 from psrc_urbansim.mod.allocation import AgentAllocationModel
-import psrc_urbansim.developer_models as psrcdev
-import psrc_urbansim.dcm_weighted_sampling as psrc_dcm
-import psrc_urbansim.sqftproforma as sqftproforma
-from psrc_urbansim.binary_discrete_choice import BinaryDiscreteChoiceModel
+import psrc_urbansim.src.developer_models as psrcdev
+import psrc_urbansim.src.dcm_weighted_sampling as psrc_dcm
+import psrc_urbansim.src.sqftproforma as sqftproforma
+from psrc_urbansim.src.binary_discrete_choice import BinaryDiscreteChoiceModel
 
 logger = logging.getLogger(__name__)
 
@@ -372,7 +372,7 @@ def run_jobs_transition(jobs, employment_controls, year, settings, is_allocation
 
 @orca.step('governmental_jobs_scaling')
 def governmental_jobs_scaling(jobs, buildings, year, settings):
-    jobs_to_place_bool = np.logical_and(np.in1d(jobs.sector_id,
+    jobs_to_place_bool = np.logical_and(np.isin(jobs.sector_id,
                                               [12, 13]), jobs.building_id < 0)
     logger.info("Locating {} governmental jobs".format(sum(jobs_to_place_bool)))
     loc_ids = run_scaling('number_of_governmental_jobs', jobs, jobs_to_place_bool, buildings, year, settings)
@@ -467,7 +467,7 @@ def developer_picker(feasibility, buildings, parcels, year, target_vacancy, prop
                         ave_unit_size = {"single_family_residential": parcels.ave_unit_size_sf, 
                                          "multi_family_residential": parcels.ave_unit_size_mf,
                                          "condo_residential": parcels.ave_unit_size_condo},
-                        cfg = 'developer.yaml',
+                        cfg = orca.get_injectable("configs_dir") + "/developer.yaml",
                         year = year,
                         target_vacancy = target_vacancy, 
                         num_units_to_build = None,
@@ -557,7 +557,7 @@ def boost_nonresidential_density(buildings, year, settings):
 def boost_density(buildings, attribute, year, base_year, conf):
     filter = conf.get("filter", None)
     if filter:
-        is_in = buildings[filter].astype('bool8')
+        is_in = buildings[filter].astype('bool')
     else:
         is_in = np.ones(len(buildings), dtype = "bool8")
     # if not first year boost new development only
@@ -612,7 +612,7 @@ def developer_picker_CY(feasibility, buildings, parcels, year, proposal_selectio
                         ave_unit_size = {"single_family_residential": parcels.ave_unit_size_sf, 
                                          "multi_family_residential": parcels.ave_unit_size_mf,
                                          "condo_residential": parcels.ave_unit_size_condo},
-                        cfg = 'developer_CY.yaml',
+                        cfg = orca.get_injectable("configs_dir") + "/developer_CY.yaml",
                         year = year,
                         add_more_columns_callback = add_extra_columns,
                         #profit_to_prob_func = proposal_selection_probabilities,
@@ -678,7 +678,7 @@ def elcm_simulate_alloc(isCY, jobs, buildings, parcels, zones, gridcells, settin
 @orca.step('governmental_jobs_scaling_alloc')
 def governmental_jobs_scaling_alloc(isCY, jobs, buildings, year, settings):
     if isCY:
-        jobs_to_place_bool = np.logical_and(np.in1d(jobs.sector_id,
+        jobs_to_place_bool = np.logical_and(np.isin(jobs.sector_id,
                                                   [12, 13]), jobs.building_id < 0)
         logger.info("Locating {} governmental jobs by subregion".format(sum(jobs_to_place_bool)))
         loc_ids = run_scaling('number_of_governmental_jobs', jobs, jobs_to_place_bool, buildings, year, settings, is_allocation = True)
@@ -778,7 +778,7 @@ def households_zone_control_hct_events_model(households, households_zone_control
 
 def run_agent_events_model(agents, events, year, settings, geo_id, location_characteristics = [], 
                            disaggregate_to = None, disaggregation_weight_column = None, linked_tables = None):
-    from  psrc_urbansim.transition import _update_linked_table
+    from  psrc_urbansim.src.transition import _update_linked_table
     
     year_events = events.to_frame()[events.scheduled_year == year]
     if len(year_events) == 0:

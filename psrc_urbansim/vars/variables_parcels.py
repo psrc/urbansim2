@@ -500,8 +500,8 @@ def government(parcels, jobs):
 def has_vacant_land(parcels):
     return np.logical_and(
         np.logical_or(parcels.land_area == 0, # no built sqft 
-                      (np.in1d(parcels.generic_land_use_type_id, [1,2]) & # residential land use
-                         (parcels.parcel_sqft / parcels.land_area > 2.5) &  # the footprint is vary small
+                      (np.isin(parcels.generic_land_use_type_id, [1,2]) & # residential land use
+                         (parcels.parcel_sqft / parcels.land_area > 2.5) &  # the footprint is very small
                          (parcels.max_improvement_value < 200000)  # has small value
                         )), 
         parcels.number_of_governmental_buildings == 0) # does not have governmental buildings

@@ -9,7 +9,7 @@ from developer import develop
 import developer.utils as devutils
 from urbansim.utils import misc
 from urbansim_defaults.utils import yaml_to_class, to_frame, check_nas
-from psrc_urbansim.utils import _remove_developed_buildings
+from psrc_urbansim.src.utils import _remove_developed_buildings
 #from urbansim_defaults.utils import apply_parcel_callbacks, lookup_by_form
 
 MAXlog = np.log(np.finfo('f').max) # max limit of float32 - for using with np.exp()
@@ -127,8 +127,8 @@ def compute_target_units(vacancy_rate, unlimited = False, vacancy_rate_value = N
         #number_of_agents_in_bld_types = {0: (bld[agents_attr[0]] * np.in1d(bld["building_type_id"], vac.loc[vac.is_residential == 0].index)).sum(),
         #                                 1: (bld[agents_attr[1]] * np.in1d(bld["building_type_id"], vac.loc[vac.is_residential == 1].index)).sum()
         #                                 }
-        tot_units_of_bld_types = {0: (bld[units_attr[0]] * np.in1d(bld["building_type_id"], vac.loc[vac.is_residential == 0].index)).sum(),
-                                  1: (bld[units_attr[1]] * np.in1d(bld["building_type_id"], vac.loc[vac.is_residential == 1].index)).sum()
+        tot_units_of_bld_types = {0: (bld[units_attr[0]] * np.isin(bld["building_type_id"], vac.loc[vac.is_residential == 0].index)).sum(),
+                      1: (bld[units_attr[1]] * np.isin(bld["building_type_id"], vac.loc[vac.is_residential == 1].index)).sum()
                                          }           
         target_units = {}
         for bt in vac.index:
@@ -140,7 +140,7 @@ def compute_target_units(vacancy_rate, unlimited = False, vacancy_rate_value = N
             existing_units =  (bld[unitattr] * is_building_type).sum()
             proportion = existing_units / tot_units_of_bld_types[is_res]
             # how many agents are to be added without taking into account vacancy rate
-            new_demand_no_vacancy = (total_agents[is_res] - (bld[agentattr] * np.in1d(bld["building_type_id"], vac.loc[vac.is_residential == is_res].index)).sum()) * proportion
+            new_demand_no_vacancy = (total_agents[is_res] - (bld[agentattr] * np.isin(bld["building_type_id"], vac.loc[vac.is_residential == is_res].index)).sum()) * proportion
             target_units[vac.loc[bt].use] = np.round(max(
                 (new_demand_no_vacancy + number_of_agents_placed) / (1 - vac.loc[bt].target_vacancy_rate) - existing_units, 0))
                 
@@ -160,11 +160,11 @@ def compute_target_units_for_subarea(id, subreg_geo = "city_id", vacancy_factor 
     #number_of_agents_in_subarea = {0: (bld[agents_attr[0]] * is_in_subarea * np.in1d(bld["building_type_id"], pfbt.index)).sum(),
     #                               1: (bld[agents_attr[1]] * is_in_subarea * np.in1d(bld["building_type_id"], pfbt.index)).sum()
     #                               }
-    number_of_units_in_subarea = {0: (bld[units_attr[0]] * is_in_subarea * np.in1d(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 0].index)).sum(),
-                                  1: (bld[units_attr[1]] * is_in_subarea * np.in1d(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 1].index)).sum()
+    number_of_units_in_subarea = {0: (bld[units_attr[0]] * is_in_subarea * np.isin(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 0].index)).sum(),
+                                  1: (bld[units_attr[1]] * is_in_subarea * np.isin(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 1].index)).sum()
                                   }
-    number_of_units = {0: (bld[units_attr[0]] * np.in1d(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 0].index)).sum(),
-                       1: (bld[units_attr[1]] * np.in1d(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 1].index)).sum()
+    number_of_units = {0: (bld[units_attr[0]] * np.isin(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 0].index)).sum(),
+                       1: (bld[units_attr[1]] * np.isin(bld["building_type_id"], pfbt.loc[pfbt.is_residential == 1].index)).sum()
                         }    
     demand = {0: np.round(vacancy_factor * ( (orca.get_table("jobs")[subreg_geo] == id) & (orca.get_table("jobs").home_based_status == 0)).sum()),
               1: np.round(vacancy_factor * ( orca.get_table("households")[subreg_geo] == id).sum())
@@ -285,7 +285,6 @@ def run_developer(forms, agents, buildings, supply_fname, feasibility,
     Writes the result back to the buildings table and returns the new
     buildings with available debugging information on each new building
     """
-    cfg = misc.config(cfg)
     cfg_dict = devutils.yaml_to_dict(yaml_str = None, str_or_buffer=cfg)
     
     if num_units_to_build is None:
@@ -350,7 +349,6 @@ def run_developer_CY(subreg_geo_id, feasibility, buildings, cfg, **kwargs):
     parcels = orca.get_table("parcels")
     feasibility[subreg_geo_id] = misc.reindex(parcels[subreg_geo_id], feasibility.parcel_id)
 
-    cfg = misc.config(cfg)
     cfg_dict = devutils.yaml_to_dict(yaml_str = None, str_or_buffer=cfg)
 
 
