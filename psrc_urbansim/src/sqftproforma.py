@@ -10,7 +10,7 @@ from urbansim_defaults.utils import to_frame
 from developer.utils import yaml_to_dict
 from developer.utils import columnize
 from psrc_urbansim.src.utils import get_yaml_spec_path, get_data_file_path
-
+from urbansim_parcel import pipeline_utils as pl
 
 #from urbansim_defaults.utils import apply_parcel_callbacks, lookup_by_form
 logger = logging.getLogger(__name__)
