@@ -1,0 +1,18 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      # The end-to-end tests skip themselves, because the base-year data is not in the repository.
+      - run: uv run --no-sync python -m pytest psrc_urbansim/tests -rs

@@ -24,3 +24,7 @@ include = ["psrc_urbansim*"]
 
 [project.scripts]
 psrc_urbansim = "psrc_urbansim.cli.main:main"
+
+[tool.pytest.ini_options]
+testpaths = ["psrc_urbansim/tests"]
+markers = ["slow: end-to-end tests that need the base-year data file (deselect with -m 'not slow')"]

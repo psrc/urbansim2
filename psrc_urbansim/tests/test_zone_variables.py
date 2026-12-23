@@ -33,7 +33,7 @@ def input_zone():
 def input_job():
     df = pd.DataFrame({
                "job_id": np.arange(1,12),
-               "zone_id": np.array(10*[1] + [3])})
+               "job_zone_id": np.array(10*[1] + [3])})
     return df.set_index("job_id")
 
 @pytest.fixture(scope='function')

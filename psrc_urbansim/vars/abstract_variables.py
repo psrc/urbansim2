@@ -19,8 +19,9 @@ def abstract_access_within_threshold_variable_from_origin(travel_data_attribute,
     """
     mat = travel_data_2d(travel_data_attribute, fill=threshold+1)
     zone_ids = zone_attribute.index
-    vv = (mat <= threshold)[zone_ids] * zone_attribute
-    result = vv.sum(axis=1)[zone_ids]
+    # zones without travel data have no access, rather than raising an error
+    vv = (mat <= threshold).reindex(columns=zone_ids, fill_value=False) * zone_attribute
+    result = vv.sum(axis=1).reindex(zone_ids)
     result[np.isnan(result)] = 0
     return result
 
