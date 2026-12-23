@@ -100,9 +100,41 @@ forms: # gets overwritten
 
 profit_factor: 1.1
 
-building_efficiency: 1 # original 0.7 but our zoning accounts for coverage
+building_efficiency: 1 # original 0.7 but our zoning limits are net of land_overhead
 
 parcel_coverage: 1 # code uses parcel-specific coverage
+
+# Percent of land not available for buildings (streets, stormwater, open space).
+# Reduces the zoned units per acre and FAR. Simplified from percent_land_overhead
+# in the Opus development templates. The first matching bracket applies
+# (below = exclusive, upto = inclusive).
+land_overhead:
+    single_family_residential:
+        by: parcel_size
+        brackets:
+        - {below: 6000, percent: 5}
+        - {percent: 30}
+    multi_family_residential:
+        by: max_dua
+        brackets:
+        - {below: 24, percent: 20}
+        - {upto: 60, percent: 15}
+        - {percent: 10}
+    commercial: &commercial_overhead
+        by: max_far
+        brackets:
+        - {upto: 1, percent: 20}
+        - {upto: 3, percent: 10}
+        - {upto: 6, percent: 8}
+        - {percent: 5}
+    office: *commercial_overhead
+    industrial: &industrial_overhead
+        by: max_far
+        brackets:
+        - {below: 0.95, percent: 25}
+        - {percent: 20}
+    warehousing: *industrial_overhead
+    tcu: *industrial_overhead
 
 #cap_rate: 0.04
 cap_rate: 1

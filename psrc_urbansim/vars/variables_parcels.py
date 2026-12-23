@@ -3,6 +3,7 @@ import numpy as np
 import orca
 from urbansim.utils import misc
 import urbansim_defaults.utils
+from psrc_urbansim.src.land_overhead import overhead_share
 
 #####################
 # PARCELS VARIABLES (in alphabetic order)
@@ -73,11 +74,11 @@ def capacity_opportunity_non_gov(parcels):
     # use as a redevelopment filter (includes vacant parcels)
     return np.logical_or(parcels.has_vacant_land, # has vacancy
         # OR the following chain of ANDs
-        ((parcels.max_developable_capacity/parcels.building_sqft_pcl) > 3) & # parcel is not utilized
+        ((parcels.screening_capacity/parcels.building_sqft_pcl) > 3) & # parcel is not utilized
         (parcels.number_of_governmental_buildings == 0) & # no governmental buildings
         (parcels.avg_building_age >= 10) & # buildings older than 10 years
         np.logical_or( # if condo, the utilization should have a higher bar (it's more difficult to get all condo owners to agree)
-            (parcels.max_developable_capacity / parcels.building_sqft_pcl) > 6, 
+            (parcels.screening_capacity / parcels.building_sqft_pcl) > 6, 
             parcels.land_use_type_id != 15
             )&
         (parcels.job_capacity < 500)& # do not turn down buildings with lots of jobs
@@ -89,11 +90,11 @@ def capacity_opportunity_non_gov_relaxed(parcels):
     # use as a redevelopment filter in allocation mode (includes vacant parcels)
     return np.logical_or(parcels.has_vacant_land, # has vacancy
         # OR the following chain of ANDs
-        ((parcels.max_developable_capacity/parcels.building_sqft_pcl) > 1.1) & # parcel is not utilized
+        ((parcels.screening_capacity/parcels.building_sqft_pcl) > 1.1) & # parcel is not utilized
         (parcels.number_of_governmental_buildings == 0) & # no governmental buildings
         (parcels.avg_building_age >= 1) & # buildings older than 1 year
         np.logical_or( # if condo, the utilization should have a higher bar (it's more difficult to get all condo owners to agree)
-            (parcels.max_developable_capacity / parcels.building_sqft_pcl) > 6, 
+            (parcels.screening_capacity / parcels.building_sqft_pcl) > 6, 
             parcels.land_use_type_id != 15
             ) &
         (parcels.job_capacity < 500) & # do not turn down buildings with lots of jobs
@@ -189,8 +190,15 @@ def lnemp20da(parcels, zones):
 @orca.column('parcels', 'max_coverage', cache=True, cache_scope='forever')
 def max_coverage(parcels, zoning_heights):
     cov = misc.reindex(zoning_heights.max_coverage, parcels.plan_type_id)
-    cov[np.logical_or(cov <= 0, cov > 0.99)] = 0.8 # default
-    return cov
+    return cov.where(cov > 0, 0.8) # default if missing
+
+def price_model_coverage(parcel_zoning):
+    # Coverage as used when the real estate price models were estimated.
+    # The max_developable_* columns enter those models (directly or via developable_capacity),
+    # so their definition can only change together with a re-estimation.
+    # Use screening_capacity for the capacity allowed by zoning.
+    cov = parcel_zoning.max_coverage
+    return cov.where((cov > 0) & (cov <= 0.99), 0.8)
 
 @orca.column('parcels', 'max_developable_capacity', cache=True, cache_scope='forever')
 def max_developable_capacity(parcels, parcel_zoning):
@@ -198,7 +206,7 @@ def max_developable_capacity(parcels, parcel_zoning):
     med_bld_sqft_per_du = 1870 # median of building sqft per unit in 2014
     values = parcel_zoning.local.loc[:, ["max_du", "max_far"]]
     values.loc[:, "max_far_from_dua"] = values.max_du / 43560.0 * med_bld_sqft_per_du
-    return (values[["max_far", "max_far_from_dua"]].max(axis = 1)*parcels.parcel_sqft * parcels.max_coverage).reindex(parcels.index).fillna(0)
+    return (values[["max_far", "max_far_from_dua"]].max(axis = 1)*parcels.parcel_sqft * price_model_coverage(parcel_zoning)).reindex(parcels.index).fillna(0)
 
 @orca.column('parcels', 'max_developable_nonresidential_capacity', cache=True, cache_scope='forever')
 def max_developable_nonresidential_capacity(parcels, parcel_zoning):
@@ -207,7 +215,7 @@ def max_developable_nonresidential_capacity(parcels, parcel_zoning):
     #values = parcel_zoning.local.loc[:, ["max_du", "max_far"]]
     values = parcel_zoning.local.loc[:, ["max_far"]]
     #values.loc[:, "max_far_from_dua"] = values.max_du / 43560.0 * med_bld_sqft_per_du
-    return (values.max_far * parcels.parcel_sqft * parcels.max_coverage).reindex(parcels.index).fillna(0)
+    return (values.max_far * parcels.parcel_sqft * price_model_coverage(parcel_zoning)).reindex(parcels.index).fillna(0)
 	#return (parcel_zoning.max_far * parcels.parcel_sqft).reindex(parcels.index).fillna(0)
 
 @orca.column('parcels', 'max_developable_residential_capacity', cache=True, cache_scope='forever')
@@ -216,7 +224,7 @@ def max_developable_residential_capacity(parcels, parcel_zoning):
     med_bld_sqft_per_du = 1870 # median of building sqft per unit in 2014
     values = parcel_zoning.local.loc[:, ["max_du"]]
     values.loc[:, "max_far_from_dua"] = values.max_du / 43560.0 * med_bld_sqft_per_du
-    return (values.max_far_from_dua * parcels.parcel_sqft * parcels.max_coverage).reindex(parcels.index).fillna(0)
+    return (values.max_far_from_dua * parcels.parcel_sqft * price_model_coverage(parcel_zoning)).reindex(parcels.index).fillna(0)
 
 @orca.column('parcels', 'max_dua', cache=True, cache_scope='forever')
 def max_dua(parcels, zoning_heights):
@@ -345,6 +353,26 @@ def residential_sqft(parcels, buildings):
 @orca.column('parcels', 'retail_density_wwd', cache=True, cache_scope='step')
 def retail_density_wwd(parcels):
     return (parcels.employment_retail_wwd / parcels.acres_wwd).replace(np.inf, 0).fillna(0)
+
+@orca.column('parcels', 'screening_capacity', cache=True, cache_scope='forever')
+def screening_capacity(parcels, parcel_zoning, land_overhead_rates):
+    # Building sqft allowed by zoning net of land overhead, used to filter parcels for redevelopment.
+    # If more uses are allowed, the use with the smallest overhead counts.
+    med_bld_sqft_per_du = 1870 # median of building sqft per unit in 2014
+    zoning = parcel_zoning.local.reindex(parcels.index)
+    df = pd.DataFrame({"parcel_size": parcels.parcel_sqft, "max_dua": zoning.max_du, "max_far": zoning.max_far})
+    def net_share(use_flags):
+        # largest net land share over the allowed uses, 0 if none of them is allowed
+        shares = [(1 - overhead_share(land_overhead_rates, use, df)) * (zoning[flags] > 0).any(axis = 1)
+                  for use, flags in use_flags.items()]
+        return np.maximum.reduce(shares)
+    res = df.max_dua / 43560.0 * med_bld_sqft_per_du * net_share(
+        {"single_family_residential": ["single_family_residential"],
+         "multi_family_residential": ["multi_family_residential", "mixed_use"]})
+    nonres = df.max_far * net_share(
+        {"commercial": ["commercial", "office", "mixed_use"],
+         "industrial": ["industrial"]})
+    return np.fmax(res, nonres).fillna(0) * parcels.parcel_sqft
 
 @orca.column('parcels', 'single_family_residential_units', cache=True, cache_scope='step')
 def single_family_residential_units(parcels, buildings):

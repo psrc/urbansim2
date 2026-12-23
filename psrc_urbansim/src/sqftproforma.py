@@ -10,6 +10,7 @@ from urbansim_defaults.utils import to_frame
 from developer.utils import yaml_to_dict
 from developer.utils import columnize
 from psrc_urbansim.src.utils import get_yaml_spec_path, get_data_file_path
+from psrc_urbansim.src.land_overhead import net_land_share
 # from urbansim_parcel import pipeline_utils as pl
 
 #from urbansim_defaults.utils import apply_parcel_callbacks, lookup_by_form
@@ -180,6 +181,7 @@ def update_sqftproforma(default_settings, yaml_file, proforma_uses, **kwargs):
     local_settings['maximum_proposal_size_restriction'] = all_default_settings.get('maximum_proposal_size_restriction', False)
     local_settings['maximum_proposal_du'] = all_default_settings.get('maximum_proposal_du', 5000)
     local_settings['maximum_proposal_nonres_sqft'] = all_default_settings.get('maximum_proposal_nonres_sqft', 5000000)
+    local_settings['land_overhead'] = all_default_settings['land_overhead']
     pf = default_settings
     for attr in list(local_settings.keys()):
         setattr(pf, attr, local_settings[attr])
@@ -382,16 +384,25 @@ def run_feasibility(parcels, parcel_price_callback,
 
 class PSRCSqFtProForma(sqftproforma.SqFtProForma):
     
-    def _min_max_fars(self, df, resratio):
+    def _net_land_share(self, df, form, residential):
+        # share of land net of overhead for the residential or non-residential uses of the form
+        use_shares = {use: share for use, share, is_res in zip(self.uses, self.forms[form], self.residential_uses)
+                      if bool(is_res) == residential and share > 0}
+        return net_land_share(self.land_overhead, use_shares, df)
+
+    def _min_max_fars(self, df, resratio, form):
         """
         This updates the parent method - we do not want to minimize between far 
-        from dua and far.
+        from dua and far. The density limits (max_dua, max_far) apply to the whole lot 
+        and are reduced by land overhead. Lot coverage only applies to the height limit.
         Parameters
         ----------
         df : DataFrame
             DataFrame of developable sites/parcels passed to lookup() method
         resratio : numeric
             Residential ratio for this form
+        form : str
+            Name of form
 
         Returns
         -------
@@ -399,7 +410,8 @@ class PSRCSqFtProForma(sqftproforma.SqFtProForma):
         """    
         
         df['max_far_from_heights_times_coverage'] = df.max_far_from_heights * df.max_coverage
-        df['max_far_times_coverage'] = df.max_far * df.max_coverage
+        if resratio < 0.9999:
+            df['max_far_net'] = df.max_far * self._net_land_share(df, form, residential=False)
         
         if 'max_dua' in df.columns and resratio > 0:
             # if max_dua is in the data frame, ave_unit_size must also be there
@@ -431,22 +443,22 @@ class PSRCSqFtProForma(sqftproforma.SqFtProForma):
                 
                 df.parcel_size
             )
-            # times coverage
-            df['max_far_from_dua_times_coverage'] = df['max_far_from_dua'] * df.max_coverage
+            # net of land overhead
+            df['max_far_from_dua_net'] = df['max_far_from_dua'] * self._net_land_share(df, form, residential=True)
             
-            if resratio > 0.9999:
-                df['max_far_total'] = df.max_far_from_dua_times_coverage
+            if resratio >= 0.9999:
+                df['max_far_total'] = df.max_far_from_dua_net
             else:
                 # if it is a real mix of res and non-res, sum max_far and max_far_from_dua 
                 #df['max_far_total'] = np.where(np.isnan(df.max_far), df.max_far_from_dua, df.max_far + df.max_far_from_dua)
                 # if it is a real mix of res and non-res, do a linear combination of max_far and max_far_from_dua 
-                df['max_far_total'] = np.where(np.isnan(df.max_far), df.max_far_from_dua_times_coverage, (1-resratio) * df.max_far_times_coverage + resratio * df.max_far_from_dua_times_coverage)                
+                df['max_far_total'] = np.where(np.isnan(df.max_far), df.max_far_from_dua_net, (1-resratio) * df.max_far_net + resratio * df.max_far_from_dua_net)                
                 # if it is a real mix of res and non-res, assume 
                 #df['max_far_total'] = np.where(np.isnan(df.max_far), df.max_far_from_dua, df[['max_far', 'max_far_from_dua']].min(axis = 1))
             #return df[['max_far', 'max_far_from_dua', 'max_far_from_heights']].min(axis=1)
         else:
             # if max_far is given than take that otherwise max_far_from_heights
-            df['max_far_total'] = np.where(np.isnan(df.max_far), df.max_far_from_heights_times_coverage, df.max_far_times_coverage)
+            df['max_far_total'] = np.where(np.isnan(df.max_far), df.max_far_from_heights_times_coverage, df.max_far_net)
         # cap at max_far_from_heights
         return df[['max_far_total', 'max_far_from_heights_times_coverage']].min(axis=1)
         
@@ -542,7 +554,7 @@ class PSRCSqFtProForma(sqftproforma.SqFtProForma):
         # Minimize between max_fars and max_heights
         df['max_far_from_heights'] = df.max_height / self.height_per_story
 
-        df['min_max_fars'] = self._min_max_fars(df, resratio)
+        df['min_max_fars'] = self._min_max_fars(df, resratio, form)
 
         if self.only_built:
             df = df.query('min_max_fars > 0 and parcel_size > 0')
