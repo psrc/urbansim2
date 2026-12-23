@@ -15,10 +15,11 @@ from urbansim.utils import yamlio
 from urbansim.utils import misc
 from os import sys
 import argparse
-import shutil
 import yaml
 from pathlib import Path
-from psrc_urbansim.src.cli_utils import timestr, get_username, unique_output_dir, add_run_args, resolve_config_paths, tables_in_base_year
+from psrc_urbansim.src.cli_utils import (
+    timestr, add_model_run_args, copy_configs, create_run_dir, get_run_note,
+    resolve_config_paths, tables_in_base_year, track_run, write_run_readme)
 
 debug = False # switch this to True for detailed debug messages
 log_into_file = True # should log messages go into a file (True) or be printed into the console (False)
@@ -55,16 +56,22 @@ def simfile(config, output_run_dir):
 #      os.remove(outfile)
 
 
-def run_model(configs_dir):
+def run_model(configs_dir, run_name=None, note=None):
      config = yaml.safe_load(open(Path(f"{configs_dir}/settings.yaml")))
      resolve_config_paths(config, configs_dir)
-     output_run_dir = unique_output_dir(Path(config['output_dir']) / ("run_sim_" + timestr + "_" + get_username()))
+     output_run_dir = create_run_dir(config['output_dir'], "run_sim", run_name)
+     copy_configs(configs_dir, output_run_dir)
+     write_run_readme(output_run_dir, config, run_name, note)
+     print(f"Run folder: {output_run_dir}")
 
+     with track_run(output_run_dir):
+          _run_model(config, configs_dir, output_run_dir)
+
+
+def _run_model(config, configs_dir, output_run_dir):
      # Set up logging into the output directory
      log_file = None
      if log_into_file:
-          output_run_dir.mkdir(parents=True, exist_ok=True)
-
           if debug:
                log_file = str(output_run_dir / ("log_simulation_debug_" + timestr + ".txt"))
           else:
@@ -125,20 +132,14 @@ def run_model(configs_dir):
     compress=True, out_run_local=True)
 
 
-     # Copy settings.yaml to the output folder
-     settings_src = Path(configs_dir) / "settings.yaml"
-     settings_dst = output_run_dir / "settings.yaml"
-     shutil.copy2(settings_src, settings_dst)
-     logging.info('Copied settings.yaml to %s', settings_dst)
-
      logging.info('Simulation finished')
 
 def run(args):
-    run_model(args.configs_dir)
+    run_model(args.configs_dir, args.name, get_run_note(args.note))
     sys.exit()
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    add_run_args(parser)
+    add_model_run_args(parser)
     args = parser.parse_args()
     sys.exit(run(args))

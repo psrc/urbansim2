@@ -11,14 +11,14 @@ def main():
     run_model = CLI(version=__version__, description=__doc__)
     run_model.add_subcommand(
         name="run_simulation",
-        args_func=run_simulation.add_run_args,
+        args_func=run_simulation.add_model_run_args,
         exec_func=run_simulation.run,
         description=run_simulation.run.__doc__,
     )
 
     run_model.add_subcommand(
         name="run_allocation",
-        args_func=run_allocation.add_run_args,
+        args_func=run_allocation.add_model_run_args,
         exec_func=run_allocation.run,
         description=run_allocation.run.__doc__,
     )

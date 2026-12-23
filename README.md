@@ -54,6 +54,11 @@ This is an urbansim-2 implementation of the PSRC land use model. It is a python 
       ```
       psrc_urbansim run_simulation -c "<path to configs directory>"
       ```
+   - Keep track of what a run is for (allocation and simulation):
+      ```
+      psrc_urbansim run_allocation -c "<path to configs directory>" -n land-overhead -m "Testing whether land overhead fixes overbuilding"
+      ```
+      `-n` (optional) adds a short name to the run folder, e.g. `run_alloc_20261223_jk_land-overhead`. `-m` is a note on what the run is testing; if it is left out, you are asked for it when the run starts. The note is saved in `README.md` in the run folder, together with the run status, the command, the git commits and any uncommitted changes. It also has an "Outcome" section to fill in afterwards. The config files are copied into the run folder's `configs` directory when the run starts.
    - Generate run result indicators:
       ```
       psrc_urbansim run_indicators -c "<path to configs directory>"

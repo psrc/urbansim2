@@ -10,10 +10,11 @@ import psrc_urbansim.vars.variables_generic
 from psrc_urbansim.src.utils import deep_merge
 from os import sys
 import argparse
-import shutil
 import yaml
 from pathlib import Path
-from psrc_urbansim.src.cli_utils import timestr, get_username, unique_output_dir, add_run_args, resolve_config_paths, tables_in_base_year
+from psrc_urbansim.src.cli_utils import (
+    timestr, add_model_run_args, copy_configs, create_run_dir, get_run_note,
+    resolve_config_paths, tables_in_base_year, track_run, write_run_readme)
 
 debug = False # switch this to True for detailed debug messages
 log_into_file = True # should log messages go into a file (True) or be printed into the console (False)
@@ -35,19 +36,26 @@ def simfile(config, output_run_dir):
      return str(outfile)
 
 
-def run_allocation(configs_dir):
+def run_allocation(configs_dir, run_name=None, note=None):
      # merge settings.yaml with settings_allocation.yaml
      with open(Path(f"{configs_dir}/settings.yaml")) as f:
           config = yaml.safe_load(f)
           with open(Path(f"{configs_dir}/settings_allocation.yaml")) as af:
                deep_merge(yaml.safe_load(af), config)
      resolve_config_paths(config, configs_dir)
-     output_run_dir = unique_output_dir(Path(config['output_dir']) / ("run_alloc_" + timestr + "_" + get_username()))
+     output_run_dir = create_run_dir(config['output_dir'], "run_alloc", run_name)
+     copy_configs(configs_dir, output_run_dir)
+     write_run_readme(output_run_dir, config, run_name, note)
+     print(f"Run folder: {output_run_dir}")
 
+     with track_run(output_run_dir):
+          _run_allocation(config, configs_dir, output_run_dir)
+
+
+def _run_allocation(config, configs_dir, output_run_dir):
      # Set up logging into the output directory
      log_file = None
      if log_into_file:
-          output_run_dir.mkdir(parents=True, exist_ok=True)
           if debug:
                log_file = str(output_run_dir / ("log_allocation_debug_" + timestr + ".txt"))
           else:
@@ -148,21 +156,14 @@ def run_allocation(configs_dir):
         data_out=outfile, out_base_tables=tables_in_base_year(config),
         compress=True, out_run_local=True)
 
-     # Copy settings files to the output folder
-     for settings_file in ["settings.yaml", "settings_allocation.yaml"]:
-          src = Path(configs_dir) / settings_file
-          if src.exists():
-               shutil.copy2(src, output_run_dir / settings_file)
-     logging.info('Copied settings files to %s', output_run_dir)
-
      logging.info('Allocation finished')
 
 def run(args):
-    run_allocation(args.configs_dir)
+    run_allocation(args.configs_dir, args.name, get_run_note(args.note))
     sys.exit()
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    add_run_args(parser)
+    add_model_run_args(parser)
     args = parser.parse_args()
     sys.exit(run(args))
