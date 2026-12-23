@@ -219,7 +219,13 @@ def lcm_simulate_CY(subreg_geo_id, cfg, choosers, buildings, join_tbls, out_fnam
         logger.info("Sampling {} alternatives".format(dcm_weighted.model.prediction_sample_size))
         # predict
         new_units, probabilities = dcm_weighted.predict_with_resim(movers, this_sreg_units)
-        logger.info("Assigned {} choosers to new units".format(len(new_units.dropna())))       
+        logger.info("Assigned {} choosers to new units".format(len(new_units.dropna())))
+
+        # happens if none of the movers in this subregion pass the LCM filters
+        # or belong to a modeled segment
+        if len(new_units) == 0:
+            logger.info("No choosers after applying LCM filter. Skipping subregion.")
+            continue
 
         # new_units returns nans when there aren't enough units,
         # get rid of them and they'll stay as -1s

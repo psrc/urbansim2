@@ -572,17 +572,19 @@ wheels = [
 
 [[package]]
 name = "orca"
-version = "1.8"
+version = "1.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "pandas" },
     { name = "tables", version = "3.10.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "tables", version = "3.11.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "toolz" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/76/b8/a95bd1ee18700ef6781f288dac3bce26f8b7ec30ad160342d5c83f6a1e82/orca-1.8.tar.gz", hash = "sha256:b3ca9e651cefe2f25a0ff9842191d661594731cfde00a12d22216900a9445bd8", size = 19753, upload-time = "2022-10-11T00:16:28.869Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/eb/00/9b8515842f9182d5bd47589b3e4e13e6daa8d639244a556b507b70c04da1/orca-1.9.tar.gz", hash = "sha256:34fd702129e9291dd8c2e024e61c5908174abe187b3f1b50a714bcc6c58b4720", size = 32230, upload-time = "2026-09-16T23:38:39.552Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8b/2b/39bd6ed24898df4c7e38de520ae8544878e2457451d93ec8fa17f8c46ba7/orca-1.8-py2.py3-none-any.whl", hash = "sha256:7ed742914507d0bb21563016ce3947f99c3122a37459111f745f261b93273a40", size = 19528, upload-time = "2022-10-11T00:16:26.512Z" },
+    { url = "https://files.pythonhosted.org/packages/97/1f/68ffe925c21ec3ed020006590790a5aa4b4a2f036ebe286b0b7a6d1d0c1d/orca-1.9-py3-none-any.whl", hash = "sha256:2cf663a1e91ef347a8cdcc95ab0f0ef563ab5a40f11d88126653a5be2984174c", size = 20580, upload-time = "2026-09-16T23:38:38.324Z" },
 ]
 
 [[package]]
@@ -1194,7 +1196,7 @@ wheels = [
 [[package]]
 name = "urbansim"
 version = "3.3"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "../../forks/urbansim" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -1208,9 +1210,18 @@ dependencies = [
     { name = "statsmodels" },
     { name = "toolz" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/df/82/56045da71218d7079c1b089a20f9c0a15cfe12e47c49e5573bd1a220cc45/urbansim-3.3.tar.gz", hash = "sha256:4c1f0bd0d44ed8604afa812cd103ef4188ad0b921ca6864482e48ed9528c974d", size = 179072, upload-time = "2026-09-16T16:33:06.856Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/4c/651691a611da3c799d5656cf742f86dfcc73d79d0119a75ce0965afa4f96/urbansim-3.3-py3-none-any.whl", hash = "sha256:d9e741a53eeb25c22ad3c24f9b24cbb721697556ac25f4d806ad68ceed6414a6", size = 74370, upload-time = "2026-09-16T16:33:05.603Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.24" },
+    { name = "orca" },
+    { name = "pandas", specifier = ">=2.3,<3.0" },
+    { name = "patsy", specifier = ">=0.5" },
+    { name = "prettytable", specifier = ">=0.7.2" },
+    { name = "pyyaml", specifier = ">=3.10" },
+    { name = "scipy", specifier = ">=1.0" },
+    { name = "statsmodels", specifier = ">=0.14" },
+    { name = "toolz", specifier = ">=0.8.1" },
 ]
 
 [[package]]
@@ -1240,7 +1251,7 @@ requires-dist = [
     { name = "patsy" },
     { name = "pylogit", git = "https://github.com/stefancoe/pylogit.git?rev=pandas_23_max" },
     { name = "pytest", specifier = ">=9.0.2" },
-    { name = "urbansim" },
+    { name = "urbansim", editable = "../../forks/urbansim" },
     { name = "urbansim-defaults", git = "https://github.com/stefancoe/urbansim_defaults.git" },
     { name = "zbox", specifier = ">=1.2.0" },
 ]
