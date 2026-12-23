@@ -45,7 +45,7 @@ models:
                 I((persons < 2) * 1):I(np.logical_not(building_type_name == "single_family_residential") * 1): 1.24295
                 I((persons > 3) * 1):I(np.logical_not(large_area_id == 6) * 1): 0.895176
                 I((tenure == 1) * 1):I( ~is_multifamily): 2.21027
-                I(1 * (np.log1p(employment_retail_wwd) > 4)): 0.542459
+                I(1 * (np.logical_and(persons == 1, age_of_head < 50))):I(1 * (np.log1p(employment_retail_wwd) > 4)): 0.542459
                 I(1 * (prev_residence_large_area_id == large_area_id)): 0.565615
                 I(1 * np.logical_and(multifamily_generic_type, prev_residence_is_mf)): 0.296681
                 I(np.where(income > 0, (np.log1p(income) / (persons * persons * 1.0) * (np.log1p(sqft_per_unit_imputed))), 1)): -0.043727
@@ -113,7 +113,7 @@ models:
                 I((persons < 2) * 1):I(np.logical_not(building_type_name == "single_family_residential") * 1): 1.76978
                 I((persons < 3) * 1):I((large_area_id == 6) * 1): 1.63332
                 I((tenure == 1) * 1):I( ~is_multifamily): 2.47472
-                I(1 * (np.log1p(employment_retail_wwd) > 4)): 0.717529
+                I(1 * (np.logical_and(persons == 1, age_of_head < 50))):I(1 * (np.log1p(employment_retail_wwd) > 4)): 0.717529
                 I(np.where(income > 0, (np.log1p(income) / (persons * persons * 1.0) * (np.log1p(sqft_per_unit_imputed))), 1)): -0.0320566
                 ln_price_residual_residential: 0.573079
                 multifamily_generic_type: 1.57144
