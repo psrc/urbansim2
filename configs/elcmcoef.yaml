@@ -10,7 +10,7 @@ choosers_fit_filters:
 - for_estimation == 1
 
 choosers_predict_filters:
-- sector_id < 18
+- sector_id < 12
 
 alts_fit_filters:
 - not building_type_id in [4, 11, 12, 19]
