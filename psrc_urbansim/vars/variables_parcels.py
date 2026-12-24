@@ -69,37 +69,45 @@ def building_sqft_wwd(parcels, gridcells, settings):
 def county_id(parcels, cities):
     return misc.reindex(cities.county_id, parcels.city_id)
 
-@orca.column('parcels', 'capacity_opportunity_non_gov', cache=True, cache_scope='iteration')
-def capacity_opportunity_non_gov(parcels):
-    # use as a redevelopment filter (includes vacant parcels)
+def capacity_opportunity(parcels, capacity, min_ratio, min_age):
+    # redevelopment filter (includes vacant parcels)
+    # capacity: building sqft allowed on the parcel
+    # min_ratio: minimum ratio of capacity to existing building sqft
+    # min_age: minimum average age of buildings
     return np.logical_or(parcels.has_vacant_land, # has vacancy
         # OR the following chain of ANDs
-        ((parcels.screening_capacity/parcels.building_sqft_pcl) > 3) & # parcel is not utilized
+        ((capacity / parcels.building_sqft_pcl) > min_ratio) & # parcel is not utilized
         (parcels.number_of_governmental_buildings == 0) & # no governmental buildings
-        (parcels.avg_building_age >= 10) & # buildings older than 10 years
+        (parcels.avg_building_age >= min_age) & # exclude new buildings
         np.logical_or( # if condo, the utilization should have a higher bar (it's more difficult to get all condo owners to agree)
-            (parcels.screening_capacity / parcels.building_sqft_pcl) > 6, 
-            parcels.land_use_type_id != 15
-            )&
-        (parcels.job_capacity < 500)& # do not turn down buildings with lots of jobs
-        ((parcels.total_improvement_value / parcels.parcel_sqft) < 250) # do not turn down expensive mansions
-    )
-
-@orca.column('parcels', 'capacity_opportunity_non_gov_relaxed', cache=True, cache_scope='step')
-def capacity_opportunity_non_gov_relaxed(parcels):
-    # use as a redevelopment filter in allocation mode (includes vacant parcels)
-    return np.logical_or(parcels.has_vacant_land, # has vacancy
-        # OR the following chain of ANDs
-        ((parcels.screening_capacity/parcels.building_sqft_pcl) > 1.1) & # parcel is not utilized
-        (parcels.number_of_governmental_buildings == 0) & # no governmental buildings
-        (parcels.avg_building_age >= 1) & # buildings older than 1 year
-        np.logical_or( # if condo, the utilization should have a higher bar (it's more difficult to get all condo owners to agree)
-            (parcels.screening_capacity / parcels.building_sqft_pcl) > 6, 
+            (capacity / parcels.building_sqft_pcl) > 6, 
             parcels.land_use_type_id != 15
             ) &
         (parcels.job_capacity < 500) & # do not turn down buildings with lots of jobs
         ((parcels.total_improvement_value / parcels.parcel_sqft) < 250) # do not turn down expensive mansions
     )
+
+@orca.column('parcels', 'capacity_opportunity_non_gov', cache=True, cache_scope='iteration')
+def capacity_opportunity_non_gov(parcels):
+    # use as a redevelopment filter
+    return capacity_opportunity(parcels, parcels.screening_capacity, min_ratio = 3, min_age = 10)
+
+@orca.column('parcels', 'capacity_opportunity_non_gov_lots', cache=True, cache_scope='step')
+def capacity_opportunity_non_gov_lots(parcels):
+    # as capacity_opportunity_non_gov but including capacity from units per lot zoning
+    return capacity_opportunity(parcels, np.maximum(parcels.screening_capacity, parcels.lot_capacity), 
+                                min_ratio = 3, min_age = 10)
+
+@orca.column('parcels', 'capacity_opportunity_non_gov_relaxed', cache=True, cache_scope='step')
+def capacity_opportunity_non_gov_relaxed(parcels):
+    # use as a redevelopment filter in allocation mode
+    return capacity_opportunity(parcels, parcels.screening_capacity, min_ratio = 1.1, min_age = 1)
+
+@orca.column('parcels', 'capacity_opportunity_non_gov_relaxed_lots', cache=True, cache_scope='step')
+def capacity_opportunity_non_gov_relaxed_lots(parcels):
+    # as capacity_opportunity_non_gov_relaxed but including capacity from units per lot zoning
+    return capacity_opportunity(parcels, np.maximum(parcels.screening_capacity, parcels.lot_capacity), 
+                                min_ratio = 1.1, min_age = 1)
 
 @orca.column('parcels', 'commercial_job_spaces', cache=True, cache_scope='step')
 def commercial_job_spaces(parcels, buildings):
@@ -186,6 +194,12 @@ def large_area_id(parcels, zones):
 @orca.column('parcels', 'lnemp20da', cache=True, cache_scope='step')
 def lnemp20da(parcels, zones):
     return np.log1p(misc.reindex(zones.jobs_within_20_min_tt_hbw_am_drive_alone, parcels.zone_id))
+
+@orca.column('parcels', 'lot_capacity', cache=True, cache_scope='step')
+def lot_capacity(parcels, lot_proposals):
+    # Building sqft of the largest project allowed by units per lot zoning that adds units
+    return lot_proposals.building_sqft.groupby(lot_proposals.parcel_id).max().\
+           reindex(parcels.index).fillna(0)
 
 @orca.column('parcels', 'max_coverage', cache=True, cache_scope='forever')
 def max_coverage(parcels, zoning_heights):
@@ -355,12 +369,17 @@ def retail_density_wwd(parcels):
     return (parcels.employment_retail_wwd / parcels.acres_wwd).replace(np.inf, 0).fillna(0)
 
 @orca.column('parcels', 'screening_capacity', cache=True, cache_scope='forever')
-def screening_capacity(parcels, parcel_zoning, land_overhead_rates):
+def screening_capacity(parcels, parcel_zoning, land_overhead_rates, per_lot_only_uses):
     # Building sqft allowed by zoning net of land overhead, used to filter parcels for redevelopment.
     # If more uses are allowed, the use with the smallest overhead counts.
+    # Capacity from units per lot zoning is in lot_capacity.
     med_bld_sqft_per_du = 1870 # median of building sqft per unit in 2014
     zoning = parcel_zoning.local.reindex(parcels.index)
     df = pd.DataFrame({"parcel_size": parcels.parcel_sqft, "max_dua": zoning.max_du, "max_far": zoning.max_far})
+    for use in per_lot_only_uses.columns:
+        # max_du does not apply to uses that are only allowed per lot
+        plan_types = per_lot_only_uses.index[per_lot_only_uses[use]]
+        zoning[use] = zoning[use].where(~zoning.plan_type_id.isin(plan_types), 0)
     def net_share(use_flags):
         # largest net land share over the allowed uses, 0 if none of them is allowed
         shares = [(1 - overhead_share(land_overhead_rates, use, df)) * (zoning[flags] > 0).any(axis = 1)

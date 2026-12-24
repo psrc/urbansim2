@@ -48,6 +48,11 @@ def test_overhead_brackets(rates, use, attribute, values, percents):
     np.testing.assert_allclose(overhead_share(rates, use, df) * 100, percents)
 
 
+def test_flat_rate():
+    rates = {SF: {"by": "parcel_size", "brackets": [{"percent": 30}]}}
+    assert overhead_share(rates, SF, pd.DataFrame({"parcel_size": [1000., 9000.]})).tolist() == [0.3, 0.3]
+
+
 def test_all_uses_have_rates(rates):
     assert set(yaml.safe_load(CONFIG.read_text())["uses"]) == set(rates)
 
@@ -100,7 +105,7 @@ def test_max_coverage_default_only_if_missing():
 
 
 def test_screening_capacity(rates):
-    parcels = pd.DataFrame({"parcel_sqft": [10000.] * 5}, index=range(1, 6))
+    parcels = pd.DataFrame({"parcel_sqft": [10000.] * 6}, index=range(1, 7))
     flags = dict(single_family_residential=0, multi_family_residential=0, mixed_use=0,
                  commercial=0, office=0, industrial=0, max_du=0., max_far=np.nan)
     zoning = pd.DataFrame([
@@ -108,7 +113,11 @@ def test_screening_capacity(rates):
         {**flags, "single_family_residential": 1, "multi_family_residential": 1, "max_du": 6.}, # smaller overhead counts
         {**flags, "industrial": 1, "max_far": 0.5},
         {**flags, "single_family_residential": 1, "commercial": 1, "max_du": 6., "max_far": 2.}, # larger capacity counts
-        flags], index=parcels.index)
-    result = variables_parcels.screening_capacity(parcels, orca.DataFrameWrapper("parcel_zoning", zoning), rates)
+        flags,
+        {**flags, "single_family_residential": 1, "multi_family_residential": 1, "max_du": 6.}], # MF only per lot
+        index=parcels.index)
+    zoning["plan_type_id"] = range(1, 7)
+    per_lot_only = pd.DataFrame({SF: False, MF: [False, True]}, index=[1, 6])
+    result = variables_parcels.screening_capacity(parcels, orca.DataFrameWrapper("parcel_zoning", zoning), rates, per_lot_only)
     res = 6 / 43560 * 1870 * 10000
-    np.testing.assert_allclose(result, [res * 0.7, res * 0.8, 0.5 * 0.75 * 10000, 2 * 0.9 * 10000, 0])
+    np.testing.assert_allclose(result, [res * 0.7, res * 0.8, 0.5 * 0.75 * 10000, 2 * 0.9 * 10000, 0, res * 0.7])

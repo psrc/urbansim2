@@ -737,6 +737,8 @@ class PSRCDeveloper(develop.Developer):
         # compute residential units by building type
         for bt in self.building_types.name[self.building_types.is_residential == 1]:
             units.loc[:, bt] = units.loc[:, bt]/self.ave_unit_size[bt]
+            # units per lot forms have a fixed number of units
+            units[bt] = units[bt].where(~((units.lot_units > 0) & (units[bt] > 0)), units.lot_units)
         units.loc[:, "residential_units"] = units.loc[:, self.building_types.name[self.building_types.is_residential == 1].values.tolist()].sum(axis = 1)
         
         # compute job_spaces by building type

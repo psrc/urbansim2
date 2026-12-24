@@ -42,6 +42,8 @@ def overhead_share(rates, use, df):
         else:
             conditions.append(values <= bracket["upto"])
     percents = [bracket["percent"] for bracket in brackets]
+    if len(brackets) == 1: # flat rate
+        return np.full(len(values), percents[0] / 100.0)
     return np.select(conditions, percents[:-1], default=percents[-1]) / 100.0
 
 

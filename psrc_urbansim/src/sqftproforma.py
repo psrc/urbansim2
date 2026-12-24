@@ -11,6 +11,7 @@ from developer.utils import yaml_to_dict
 from developer.utils import columnize
 from psrc_urbansim.src.utils import get_yaml_spec_path, get_data_file_path
 from psrc_urbansim.src.land_overhead import net_land_share
+from psrc_urbansim.src.lot_forms import UNITS_PER_ACRE, UNITS_PER_LOT
 # from urbansim_parcel import pipeline_utils as pl
 
 #from urbansim_defaults.utils import apply_parcel_callbacks, lookup_by_form
@@ -77,10 +78,15 @@ def parcel_is_allowed_func(form):
     config = orca.get_injectable("pf_config")
     glu = config.form_glut[form]
     zoning = orca.get_table('parcel_zoning').local
-    res = zoning[[glu[0]]] > 0
-    if len(glu) > 1:
-        for gt in glu[1:]:
-            res = np.logical_or(res, zoning[[gt]].values > 0)
+    res = pd.DataFrame({form: False}, index = zoning.index)
+    for gt in glu:
+        is_allowed = zoning[gt].values > 0
+        if config.form_density_type[form] == UNITS_PER_ACRE:
+            # exclude uses that are only allowed per lot, since max_dua belongs to another use
+            per_lot_only = orca.get_table('per_lot_only_uses').local
+            if gt in per_lot_only.columns:
+                is_allowed = is_allowed & ~zoning.plan_type_id.isin(per_lot_only.index[per_lot_only[gt]]).values
+        res[form] = res[form] | is_allowed
     return res
 
 @orca.injectable("parcel_is_allowed_func_with_cap", autocall=False)
@@ -264,8 +270,12 @@ def run_feasibility(parcels, parcel_price_callback,
         newdf = df[allowed.values]
         
         # Core function - computes profitability
-        d[form] = pf.lookup(form, newdf, only_built = pf.only_built,
-                            pass_through = pf.pass_through, modify_df = lookup_modify_callback)
+        if pf.form_density_type[form] == UNITS_PER_LOT:
+            d[form] = pf.lookup_lots(form, newdf, orca.get_table("lot_proposals").local)
+        else:
+            newdf = newdf[~newdf.lot_forms_only]
+            d[form] = pf.lookup(form, newdf, only_built = pf.only_built,
+                                pass_through = pf.pass_through, modify_df = lookup_modify_callback)
         # apply parking ratio to res and non-res sqft
         if d[form].size > 0:
             d[form].residential_sqft = d[form].residential_sqft * (1 - d[form].parking_ratio)
@@ -281,6 +291,9 @@ def run_feasibility(parcels, parcel_price_callback,
     
     feasibility = pd.concat(form_feas, sort=False)
     feasibility['parcel_id'] = feasibility.index.values
+    # only defined for the units per lot forms
+    for col in ["lot_units", "template_id"]:
+        feasibility[col] = feasibility[col].fillna(0).astype("int32")
     
     # remove proposals below the minimum floor space
     feasibility = feasibility[feasibility.building_sqft > pf.minimum_floor_space]
@@ -317,8 +330,11 @@ def run_feasibility(parcels, parcel_price_callback,
         
     # keep specified number of proposals per parcel
     if pf.proposals_to_keep_per_parcel is not None:
-        feassort = feasibility.sort_values(selection_column, ascending=False)
-        feasibility = feassort.groupby(feassort.index).head(pf.proposals_to_keep_per_parcel)     
+        # units per lot proposals do not count, otherwise they would be crowded out by larger projects
+        is_lot = feasibility.lot_units > 0
+        feassort = feasibility[~is_lot].sort_values(selection_column, ascending=False)
+        feasibility = pd.concat([feassort.groupby(feassort.index).head(pf.proposals_to_keep_per_parcel),
+                                 feasibility[is_lot]])
     
     # adjust profit so that all parcels get developed, i.e. shift by the maximum negative profit per sqft
     feasibility['parcel_size'] = df.parcel_size
@@ -365,7 +381,7 @@ def run_feasibility(parcels, parcel_price_callback,
     # add attribute that enumerates proposals (can be used as a unique index)
     feasibility["feasibility_id"] = np.arange(1, len(feasibility)+1, dtype = "int32")
     # create a dataset with disaggregated sqft by building type
-    feas_bt = pd.merge(feasibility.loc[:, ["form", "feasibility_id", "residential_sqft", "non_residential_sqft"]], pf.forms_df, left_on = "form", right_index = True)
+    feas_bt = pd.merge(feasibility.loc[:, ["form", "feasibility_id", "residential_sqft", "non_residential_sqft", "lot_units"]], pf.forms_df, left_on = "form", right_index = True)
     feas_bt.set_index(['form'], append = True, inplace = True)
     feas_bt[pf.uses] = feas_bt[pf.uses].multiply(feas_bt.non_residential_sqft+feas_bt.residential_sqft, axis = "index")
     # re-weight within res and non-res
@@ -384,6 +400,77 @@ def run_feasibility(parcels, parcel_price_callback,
 
 class PSRCSqFtProForma(sqftproforma.SqFtProForma):
     
+    def _financing_costs(self, construction_costs, months):
+        loan_amount = construction_costs * self.loan_to_cost_ratio
+        interest = (loan_amount
+                    * self.drawdown_factor
+                    * (self.interest_rate / 12 * months))
+        points = loan_amount * self.loan_fees
+        return interest + points
+
+    def lookup_lots(self, form, df, lot_proposals):
+        """
+        Equivalent of lookup() for forms with density type units_per_lot. The size of the building 
+        is given by the proposal instead of being selected from the list of FARs. 
+        Costs and revenues are computed as for the other forms, assuming surface parking.
+
+        Parameters
+        ----------
+        form : str
+            Name of form
+        df : DataFrame
+            DataFrame of developable sites/parcels, as passed to lookup()
+        lot_proposals : DataFrame
+            Columns parcel_id, template_id, form, units and building_sqft. 
+            There can be multiple proposals per parcel.
+
+        Returns
+        -------
+        DataFrame with the same columns as lookup(), plus lot_units and template_id
+        """
+        lots = lot_proposals[(lot_proposals.form == form) & lot_proposals.parcel_id.isin(df.index)]
+        if len(lots) == 0:
+            return pd.DataFrame()
+        df = df.loc[lots.parcel_id]
+        building_sqft = lots.building_sqft.values.astype("float64")
+        fars = building_sqft / df.parcel_size.values
+        
+        # costs, height and construction time for the exact FARs
+        config = {**self.__dict__, "fars": fars, "forms": {form: self.forms[form]}, "parking_configs": ["surface"]}
+        dev_info = sqftproforma.SqFtProFormaReference(**config).reference_dict[(form, "surface")]
+        months = dev_info.construction_months.values
+        
+        building_costs = building_sqft * dev_info.ave_cost_sqft.values
+        total_construction_costs = building_costs + df.land_cost.values
+        financing_costs = self._financing_costs(total_construction_costs, months)
+        total_development_costs = total_construction_costs + financing_costs
+        building_revenue = (building_sqft * self.building_efficiency 
+                            * np.dot(df[self.uses], self.forms[form]) / self.cap_rate)
+        
+        resratio = self.res_ratios[form]
+        outdf = pd.DataFrame({
+            'building_sqft': building_sqft,
+            'building_cost': building_costs,
+            'parking_ratio': 0.0,
+            'stories': dev_info.stories.values,
+            'total_cost': total_development_costs,
+            'building_revenue': building_revenue,
+            'max_profit_far': fars,
+            'max_profit': building_revenue - total_development_costs,
+            'parking_config': "surface",
+            'construction_time': months,
+            'financing_cost': financing_costs,
+            'residential_sqft': building_sqft * self.building_efficiency * resratio,
+            'non_residential_sqft': building_sqft * self.building_efficiency * (1 - resratio),
+            'lot_units': lots.units.values,
+            'template_id': lots.template_id.values
+        }, index=df.index)
+        # remove proposals that are too high or where costs or prices are not available
+        outdf = outdf[(dev_info.height.values <= df.max_height.values + .01) & outdf.max_profit.notna().values]
+        if self.only_built:
+            outdf = outdf[outdf.max_profit > 0]
+        return outdf
+
     def _net_land_share(self, df, form, residential):
         # share of land net of overhead for the residential or non-residential uses of the form
         use_shares = {use: share for use, share, is_res in zip(self.uses, self.forms[form], self.residential_uses)
@@ -588,13 +675,8 @@ class PSRCSqFtProForma(sqftproforma.SqFtProForma):
         #total_construction_costs = building_costs
         
         # Financing costs
-        loan_amount = total_construction_costs * self.loan_to_cost_ratio
         months = np.repeat(months, len(df.index), axis=1)
-        interest = (loan_amount
-                    * self.drawdown_factor
-                    * (self.interest_rate / 12 * months))
-        points = loan_amount * self.loan_fees
-        total_financing_costs = interest + points
+        total_financing_costs = self._financing_costs(total_construction_costs, months)
         total_development_costs = (total_construction_costs
                                    + total_financing_costs)
         #total_development_costs = total_construction_costs

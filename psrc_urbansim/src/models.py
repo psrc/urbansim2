@@ -19,6 +19,7 @@ from psrc_urbansim.mod.allocation import AgentAllocationModel
 import psrc_urbansim.src.developer_models as psrcdev
 import psrc_urbansim.src.dcm_weighted_sampling as psrc_dcm
 import psrc_urbansim.src.sqftproforma as sqftproforma
+from psrc_urbansim.src.lot_forms import UNITS_PER_LOT
 from psrc_urbansim.src.binary_discrete_choice import BinaryDiscreteChoiceModel
 
 logger = logging.getLogger(__name__)
@@ -439,9 +440,14 @@ def run_proforma_feasibility_model(parcels, uses_and_forms, parcel_price_placeho
                                                     'ave_unit_size_sf', 'ave_unit_size_mf', 'ave_unit_size_condo',
                                                     'parcel_size', 'land_cost'])
 
+    pcl["lot_forms_only"] = False
     # reduce parcel dataset to those that can be developed
     if development_filter is not None:
-        pcl = pcl.loc[parcels[development_filter] == True]
+        # The filter with the suffix "_lots" also considers capacity from units per lot zoning.
+        # Parcels that only pass this one can only be developed using the units per lot forms. 
+        passes = parcels[development_filter] == True
+        pcl["lot_forms_only"] = ~passes
+        pcl = pcl.loc[passes | (parcels[development_filter + "_lots"] == True)]
         #pcl = pcl.iloc[1:1000,:]
     df = orca.DataFrameWrapper("parcels", pcl, copy_col=False)
     # create a feasibility dataset
@@ -560,6 +566,10 @@ def boost_density(buildings, attribute, year, base_year, conf):
         is_in = buildings[filter].astype('bool')
     else:
         is_in = np.ones(len(buildings), dtype = "bool8")
+    # do not exceed the number of units allowed per lot
+    templates = orca.get_table("development_templates").local
+    lot_templates = templates.index[templates.density_type == UNITS_PER_LOT]
+    is_in = np.logical_and(is_in, ~buildings.template_id.isin(lot_templates))
     # if not first year boost new development only
     if year > base_year + 1:
         is_in = np.logical_and(is_in, buildings.year_built == year)

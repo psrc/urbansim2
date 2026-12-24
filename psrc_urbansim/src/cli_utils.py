@@ -11,7 +11,7 @@ import pandas as pd
 import orca
 from pathlib import Path
 
-timestr = pd.Timestamp.now().strftime("%Y%m%d")
+timestr = pd.Timestamp.now().strftime("%Y-%m-%d")
 
 
 def get_username():

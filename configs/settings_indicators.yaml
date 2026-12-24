@@ -8,7 +8,7 @@
 # The store field is the results HDF5 filename, resolved relative to output_dir
 # By default the store is set to the most recent run in the output_dir.
 # uncomment only if you need to run indicators for a specific older run.
-# store: run_alloc_20260330_jk/results_alloc_20260330.h5
+# store: run_alloc_20261223_jk_2/results_alloc_20261223.h5
 
 # Note: for the dashboard run run_indicators twice, once with "years" commented out and once without.
 years_all: [2023, 2050] # for annual indicator [start_year, end_year]

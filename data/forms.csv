@@ -1,4 +1,5 @@
 form_name,single_family_residential,multi_family_residential,commercial,office,industrial,warehousing,tcu,density_type,group,glut
+mfr_lot,0,1,0,0,0,0,0,units_per_lot,mfr_lot,multi_family_residential
 mix_ware_res,0,0.35,0,0,0,0.65,0,far,mix_res_nonres,mixed_use
 com,0,0,1,0,0,0,0,far,com,commercial:mixed_use
 ind,0,0,0,0,1,0,0,far,ind,industrial
@@ -16,5 +17,6 @@ mix_off_res2,0,0.33,0,0.67,0,0,0,far,mix_res_nonres,mixed_use
 mix_off_ware,0,0,0,0.37,0,0.63,0,far,mix_nonres,mixed_use
 off,0,0,0,1,0,0,0,far,off,mixed_use:office
 sfr,1,0,0,0,0,0,0,units_per_acre,sfr,single_family_residential
+sfr_lot,1,0,0,0,0,0,0,units_per_lot,sfr_lot,single_family_residential
 tcu,0,0,0,0,0,0,1,far,tcu,industrial
 ware,0,0,0,0,0,1,0,far,ware,industrial
